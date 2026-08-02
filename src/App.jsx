@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import {
   ArrowUpRight,
@@ -71,8 +71,15 @@ function ScrollToTop() {
   const location = useLocation()
 
   useEffect(() => {
+    if (location.hash) {
+      requestAnimationFrame(() => {
+        document.getElementById(location.hash.slice(1))?.scrollIntoView()
+      })
+      return
+    }
+
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [location.pathname])
+  }, [location.hash, location.pathname])
 
   return null
 }
@@ -80,6 +87,26 @@ function ScrollToTop() {
 function Header() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
+  const menuButtonRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      requestAnimationFrame(() => menuButtonRef.current?.focus())
+    }
+
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', closeOnEscape)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
 
   return (
     <header className="site-header">
@@ -95,11 +122,19 @@ function Header() {
       </div>
 
       <div className="main-nav">
-        <button className="icon-button mobile-menu" type="button" onClick={() => setOpen((value) => !value)} aria-label="Toggle menu">
+        <button
+          ref={menuButtonRef}
+          className="icon-button mobile-menu"
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls="primary-navigation"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+        >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
 
-        <Link to="/" className="brand" aria-label={`${site.name} home`}>
+        <Link to="/" className="brand" aria-label={`${site.name} home`} onClick={() => setOpen(false)}>
           <span className="brand-mark">A</span>
           <span>
             <strong>{site.name}</strong>
@@ -107,9 +142,15 @@ function Header() {
           </span>
         </Link>
 
-        <nav className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Primary navigation">
+        <nav id="primary-navigation" className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Primary navigation">
           {navItems.map((item) => (
-            <Link key={item.path} to={item.path} className={location.pathname === item.path ? 'active' : ''} onClick={() => setOpen(false)}>
+            <Link
+              key={item.path}
+              to={item.path}
+              className={location.pathname === item.path ? 'active' : ''}
+              aria-current={location.pathname === item.path ? 'page' : undefined}
+              onClick={() => setOpen(false)}
+            >
               {item.label}
             </Link>
           ))}
@@ -217,7 +258,7 @@ function MediaTile({ item, path, large = false }) {
 
   return (
     <article className={`media-tile ${large ? 'large' : ''}`}>
-      <Link to={path}>
+      <Link to={path} aria-label={`View ${item.title}`}>
         <img src={item.image} alt="" loading="lazy" />
       </Link>
       <div className="tile-body">
@@ -242,7 +283,7 @@ function Home() {
     <>
       <Hero title={`${site.shortName} - a quieter way to arrive`} subtitle={site.tagline} image={heroImages.home}>
         <div className="hero-actions">
-          <ButtonLink to="#booking">Book now</ButtonLink>
+          <ButtonLink to={site.bookingUrl}>Book now</ButtonLink>
           <ButtonLink to="/restaurants-bars/" variant="secondary">
             Dine with us
           </ButtonLink>
@@ -301,7 +342,7 @@ function Home() {
               <ButtonLink to="/rooms-suites/" variant="ghost">
                 Rooms & suites
               </ButtonLink>
-              <ButtonLink to="#booking" variant="primary">
+              <ButtonLink to={site.bookingUrl} variant="primary">
                 Book now
               </ButtonLink>
             </div>
@@ -423,7 +464,13 @@ function CollectionPage({ title, subtitle, image, items, basePath, filterKey, in
         <div className="filter-strip" aria-label={`${title} filters`}>
           <Filter size={18} />
           {filters.map((option) => (
-            <button key={option} type="button" className={filter === option ? 'selected' : ''} onClick={() => setFilter(option)}>
+            <button
+              key={option}
+              type="button"
+              className={filter === option ? 'selected' : ''}
+              aria-pressed={filter === option}
+              onClick={() => setFilter(option)}
+            >
               {option}
             </button>
           ))}
@@ -656,7 +703,7 @@ function DetailPage({ items, basePath, sectionTitle, relatedItems = items }) {
               </ul>
             )}
             <div className="button-row">
-              <ButtonLink to="#booking">Book now</ButtonLink>
+              <ButtonLink to={site.bookingUrl}>Book now</ButtonLink>
               <ButtonLink to="/contact/" variant="ghost">
                 Ask the concierge
               </ButtonLink>

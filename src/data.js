@@ -10,7 +10,7 @@ export const site = {
   phone: '+995 32 200 1122',
   email: 'stay@aureliahotel.example',
   instagram: '@aureliahotel',
-  bookingUrl: '#booking',
+  bookingUrl: '/#booking',
   dineUrl: '/restaurants-bars/',
 }
 
